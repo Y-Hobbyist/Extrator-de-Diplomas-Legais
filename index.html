@@ -184,4 +184,350 @@
             <summary>
                 3. Atos Normativos Externos <span class="badge" id="count-cat3">0</span>
             </summary>
-            <div class="content-list" id="list-
+            <div class="content-list" id="list-cat3">Nenhuma referência encontrada.</div>
+        </details>
+
+        <details class="cat4">
+            <summary>
+                4. Autorreferências (Dispositivos Internos) <span class="badge" id="count-cat4">0</span>
+            </summary>
+            <div class="content-list" id="list-cat4">Nenhuma referência encontrada.</div>
+        </details>
+    </div>
+</div>
+
+<script>
+    function obterContextoHierarquico(textoAteErro) {
+        const regex = /(?:^|[\s"'“”‘’(]+)(Art\.\s*\d+[a-z]*|§\s*\d+(?:º|°|o)?|Parágrafo\s+único|[IVXLCDM]+\s*-|[a-z]\)|Pena(?:s)?\s*[-:])/gi;
+        
+        let currentArt = "";
+        let currentPar = "";
+        let currentInc = "";
+        let currentAli = "";
+        let currentPena = "";
+
+        const stopWords = ['do', 'da', 'dos', 'das', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'o', 'os', 'a', 'as', 'e', 'ou', 'art', 'arts', 'lei', 'inciso', 'incisos', 'alínea', 'alíneas', 'caput', 'sob', 'conforme', 'termos', 'parágrafo', 'parágrafos', 'em'];
+
+        let match;
+        while ((match = regex.exec(textoAteErro)) !== null) {
+            let marker = match[1].trim();
+            let markerIndex = match.index;
+
+            let startIndex = Math.max(0, markerIndex - 25);
+            let contextBefore = textoAteErro.substring(startIndex, markerIndex).toLowerCase().trim();
+            let isCrossReference = false;
+            
+            if (contextBefore.endsWith(',')) {
+                isCrossReference = true;
+            } else {
+                let tokens = contextBefore.split(/\s+/);
+                let lastWord = tokens[tokens.length - 1];
+                let lastWordClean = lastWord ? lastWord.replace(/[.,;:]/g, '') : '';
+                if (stopWords.includes(lastWordClean)) isCrossReference = true;
+            }
+
+            if (isCrossReference) continue;
+
+            let upperMarker = marker.toUpperCase();
+            marker = marker.charAt(0).toUpperCase() + marker.slice(1);
+
+            if (upperMarker.startsWith("ART")) {
+                currentArt = marker;
+                currentPar = currentInc = currentAli = currentPena = "";
+            } else if (upperMarker.startsWith("§") || upperMarker.startsWith("PARÁGRAFO")) {
+                currentPar = marker;
+                currentInc = currentAli = currentPena = "";
+            } else if (upperMarker.startsWith("PENA")) {
+                currentPena = marker;
+                currentInc = currentAli = "";
+            } else if (/^[A-Z]\)$/i.test(marker)) { 
+                currentAli = marker;
+            } else if (/^[IVXLCDM]+\s*-/i.test(marker)) { 
+                currentInc = marker;
+                currentAli = "";
+            }
+        }
+
+        let breadcrumb = [];
+        if (currentArt) breadcrumb.push(currentArt);
+        if (currentPar) breadcrumb.push(currentPar);
+        if (currentPena) breadcrumb.push(currentPena);
+        if (currentInc) breadcrumb.push(currentInc);
+        if (currentAli) breadcrumb.push(currentAli);
+
+        if (breadcrumb.length === 0) return "Antes do primeiro artigo (Preâmbulo)";
+        return breadcrumb.join(" <span style='color:#bdc3c7'>🡒</span> ");
+    }
+
+    const dict = {
+        cat1: [ // Legislação Eleitoral e LIA
+            /\b(Constitui[çc][ãa]o Federal|Constitui[çc][ãa]o da Rep[úu]blica|CF\/?88|CF)\b/gi,
+            /\b(Lei dos Partidos Pol[íi]ticos|Lei(?:[\s]*n[º°o]?)?\s*9\.?096(?:\/95)?|LPP)\b/gi,
+            /\b(Lei das Elei[çc][õo]es|Lei(?:[\s]*n[º°o]?)?\s*9\.?504(?:\/97)?|LE)\b/gi,
+            /\b(C[óo]digo Eleitoral|Lei(?:[\s]*n[º°o]?)?\s*4\.?737(?:\/65)?|CE)\b/gi,
+            /\b(Lei do Transporte Eleitoral|Lei(?:[\s]*n[º°o]?)?\s*6\.?091(?:\/74)?)\b/gi,
+            /\b(Lei das Inelegibilidades|Lei Complementar(?:[\s]*n[º°o]?)?\s*64(?:\/90)?|LC\s*64(?:\/90)?)\b/gi,
+            /\b(Lei de Improbidade Administrativa|Lei(?:[\s]*n[º°o]?)?\s*8\.?429(?:\/92)?|LIA)\b/gi
+        ],
+        cat2: [ 
+            /\b(Lei de Introdu[çc][ãa]o [àa]s Normas do Direito Brasileiro|LINDB|Decreto-Lei(?:[\s]*n[º°o]?)?\s*4\.?657(?:\/42)?)\b/gi,
+            /\b(C[óo]digo Civil|Lei(?:[\s]*n[º°o]?)?\s*10\.?406(?:\/02)?|CC)\b/gi,
+            /\b(C[óo]digo Comercial|Lei(?:[\s]*n[º°o]?)?\s*556(?:\/1850)?)\b/gi,
+            /\b(C[óo]digo de Processo Civil|Lei(?:[\s]*n[º°o]?)?\s*13\.?105(?:\/15)?|CPC)\b/gi,
+            /\b(C[óo]digo Penal|Decreto-Lei(?:[\s]*n[º°o]?)?\s*2\.?848(?:\/40)?|CP)\b/gi,
+            /\b(C[óo]digo de Processo Penal|Decreto-Lei(?:[\s]*n[º°o]?)?\s*3\.?689(?:\/41)?|CPP)\b/gi,
+            /\b(C[óo]digo Penal Militar|Decreto-Lei(?:[\s]*n[º°o]?)?\s*1\.?001(?:\/69)?|CPM)\b/gi,
+            /\b(C[óo]digo de Processo Penal Militar|Decreto-Lei(?:[\s]*n[º°o]?)?\s*1\.?002(?:\/69)?|CPPM)\b/gi,
+            /\b(C[óo]digo Tribut[áa]rio Nacional|Lei(?:[\s]*n[º°o]?)?\s*5\.?172(?:\/66)?|CTN)\b/gi,
+            /\b(C[óo]digo de Defesa do Consumidor|Lei(?:[\s]*n[º°o]?)?\s*8\.?078(?:\/90)?|CDC)\b/gi,
+            /\b(C[óo]digo de Defesa do Contribuinte)\b/gi,
+            /\b(C[óo]digo de Tr[âa]nsito Brasileiro|Lei(?:[\s]*n[º°o]?)?\s*9\.?503(?:\/97)?|CTB)\b/gi,
+            /\b(C[óo]digo Florestal|Lei(?:[\s]*n[º°o]?)?\s*12\.?651(?:\/12)?)\b/gi,
+            /\b(Consolida[çc][ãa]o das Leis do Trabalho|Decreto-Lei(?:[\s]*n[º°o]?)?\s*5\.?452(?:\/43)?|CLT)\b/gi,
+            /\b(Estatuto da Terra|Lei(?:[\s]*n[º°o]?)?\s*4\.?504(?:\/64)?)\b/gi,
+            /\b(Estatuto do [ÍI]ndio|Lei(?:[\s]*n[º°o]?)?\s*6\.?001(?:\/73)?)\b/gi,
+            /\b(Estatuto dos Militares|Lei(?:[\s]*n[º°o]?)?\s*6\.?880(?:\/80)?)\b/gi,
+            /\b(Estatuto da Crian[çc]a e do Adolescente|Lei(?:[\s]*n[º°o]?)?\s*8\.?069(?:\/90)?|ECA)\b/gi,
+            /\b(Estatuto da Cidade|Lei(?:[\s]*n[º°o]?)?\s*10\.?257(?:\/01)?)\b/gi,
+            /\b(Estatuto d[ao] Pesso[ao] Idos[ao]|Estatuto do Idoso|Lei(?:[\s]*n[º°o]?)?\s*10\.?741(?:\/03)?)\b/gi,
+            /\b(Estatuto do Desarmamento|Lei(?:[\s]*n[º°o]?)?\s*10\.?826(?:\/03)?)\b/gi,
+            /\b(Estatuto da Microempresa e Empresa de Pequeno Porte|Lei Complementar(?:[\s]*n[º°o]?)?\s*123(?:\/06)?|LC\s*123)\b/gi,
+            /\b(Estatuto da Igualdade Racial|Lei(?:[\s]*n[º°o]?)?\s*12\.?288(?:\/10)?)\b/gi,
+            /\b(Estatuto da Juventude|Lei(?:[\s]*n[º°o]?)?\s*12\.?852(?:\/13)?)\b/gi,
+            /\b(Estatuto Geral das Guardas Municipais|Lei(?:[\s]*n[º°o]?)?\s*13\.?022(?:\/14)?)\b/gi,
+            /\b(Estatuto da Metr[óo]pole|Lei(?:[\s]*n[º°o]?)?\s*13\.?089(?:\/15)?)\b/gi,
+            /\b(Estatuto da Pessoa com Defici[êe]ncia|Lei(?:[\s]*n[º°o]?)?\s*13\.?146(?:\/15)?|EPD)\b/gi,
+            /\b(Estatuto da Primeira Inf[âa]ncia|Lei(?:[\s]*n[º°o]?)?\s*13\.?257(?:\/16)?)\b/gi,
+            /\b(Estatuto da Empresa P[úu]blica|Lei(?:[\s]*n[º°o]?)?\s*13\.?303(?:\/16)?)\b/gi,
+            /\b(Estatuto da Pessoa com C[âa]ncer|Lei(?:[\s]*n[º°o]?)?\s*14\.?238(?:\/21)?)\b/gi,
+            /\b(Estatuto Digital da Crian[çc]a|Lei(?:[\s]*n[º°o]?)?\s*15\.?211(?:\/25)?)\b/gi,
+            /\b(Estatuto da Advocacia|Estatuto da OAB|Lei(?:[\s]*n[º°o]?)?\s*8\.?906(?:\/94)?|EAOAB)\b/gi,
+            /\b(Lei Org[âa]nica da Magistratura Nacional|Lei Complementar(?:[\s]*n[º°o]?)?\s*35(?:\/79)?|LOMAN)\b/gi,
+            /\b(Lei Org[âa]nica da AGU|Lei Complementar(?:[\s]*n[º°o]?)?\s*73(?:\/93)?)\b/gi,
+            /\b(Estatuto do Minist[ée]rio P[úu]blico da Uni[ãa]o|Lei Complementar(?:[\s]*n[º°o]?)?\s*75(?:\/93)?)\b/gi,
+            /\b(Lei Org[âa]nica da Defensoria P[úu]blica|Lei Complementar(?:[\s]*n[º°o]?)?\s*80(?:\/94)?|LODPU)\b/gi,
+            /\b(Lei Kandir|Lei Complementar(?:[\s]*n[º°o]?)?\s*87(?:\/96)?)\b/gi,
+            /\b(Lei de Responsabilidade Fiscal|Lei Complementar(?:[\s]*n[º°o]?)?\s*101(?:\/00)?|LRF)\b/gi,
+            /\b(Lei do Sigilo Banc[áa]rio|Lei Complementar(?:[\s]*n[º°o]?)?\s*105(?:\/01)?)\b/gi,
+            /\b(Lei do ISS|Lei Complementar(?:[\s]*n[º°o]?)?\s*116(?:\/03)?)\b/gi,
+            /\b(Lei dos Dep[óo]sitos Judiciais|Lei Complementar(?:[\s]*n[º°o]?)?\s*151(?:\/15)?)\b/gi,
+            /\b(Lei do Regime de Recupera[çc][ãa]o Fiscal|Lei Complementar(?:[\s]*n[º°o]?)?\s*159(?:\/17)?)\b/gi,
+            /\b(Marco Legal das Startups|Lei Complementar(?:[\s]*n[º°o]?)?\s*182(?:\/21)?)\b/gi,
+            /\b(Lei de Desapropria[çc][ãa]o|Decreto-Lei(?:[\s]*n[º°o]?)?\s*3\.?365(?:\/41)?)\b/gi,
+            /\b(Lei das Contraven[çc][õo]es Penais|Decreto-Lei(?:[\s]*n[º°o]?)?\s*3\.?688(?:\/41)?|LCP)\b/gi,
+            /\b(Lei dos Feriados Nacionais|Lei(?:[\s]*n[º°o]?)?\s*662(?:\/49)?)\b/gi,
+            /\b(Lei da Assist[êe]ncia Judici[áa]ria Gratuita|Lei(?:[\s]*n[º°o]?)?\s*1\.?060(?:\/50)?)\b/gi,
+            /\b(Lei dos Crimes de Responsabilidade|Lei(?:[\s]*n[º°o]?)?\s*1\.?079(?:\/50)?)\b/gi,
+            /\b(Lei dos Prazos Judiciais|Lei(?:[\s]*n[º°o]?)?\s*1\.?408(?:\/51)?)\b/gi,
+            /\b(Lei dos Crimes contra a Economia Popular|Lei(?:[\s]*n[º°o]?)?\s*1\.?521(?:\/51)?)\b/gi,
+            /\b(Lei das CPIs|Lei(?:[\s]*n[º°o]?)?\s*1\.?579(?:\/52)?)\b/gi,
+            /\b(Lei do Direito Financeiro|Lei(?:[\s]*n[º°o]?)?\s*4\.?320(?:\/64)?)\b/gi,
+            /\b(Lei do Sistema Financeiro Nacional|Lei(?:[\s]*n[º°o]?)?\s*4\.?595(?:\/64)?)\b/gi,
+            /\b(Lei da A[çc][ãa]o Popular|Lei(?:[\s]*n[º°o]?)?\s*4\.?717(?:\/65)?|LAP)\b/gi,
+            /\b(Lei dos Mercados de Capitais|Lei(?:[\s]*n[º°o]?)?\s*4\.?728(?:\/65)?)\b/gi,
+            /\b(Lei da Sonega[çc][ãa]o Fiscal|Lei(?:[\s]*n[º°o]?)?\s*4\.?729(?:\/65)?)\b/gi,
+            /\b(Lei de Organiza[çc][ãa]o da Justi[çc]a Federal|Lei(?:[\s]*n[º°o]?)?\s*5\.?010(?:\/66)?)\b/gi,
+            /\b(Lei dos Crimes de Responsabilidade dos Prefeitos|Decreto-Lei(?:[\s]*n[º°o]?)?\s*201(?:\/67)?)\b/gi,
+            /\b(Lei de Registros P[úu]blicos|Lei(?:[\s]*n[º°o]?)?\s*6\.?015(?:\/73)?|LRP)\b/gi,
+            /\b(Lei da CVM|Lei(?:[\s]*n[º°o]?)?\s*6\.?385(?:\/76)?)\b/gi,
+            /\b(Lei das SAs|Lei das Sociedades An[ôo]nimas|Lei(?:[\s]*n[º°o]?)?\s*6\.?404(?:\/76)?)\b/gi,
+            /\b(Lei de Execu[çc][õo]es Fiscais|Lei(?:[\s]*n[º°o]?)?\s*6\.?830(?:\/80)?|LEF)\b/gi,
+            /\b(Lei da Corre[çc][ãa]o Monet[áa]ria|Lei(?:[\s]*n[º°o]?)?\s*6\.?899(?:\/81)?)\b/gi,
+            /\b(Lei das APAs|Lei(?:[\s]*n[º°o]?)?\s*6\.?902(?:\/81)?)\b/gi,
+            /\b(Lei da PNMA|Lei(?:[\s]*n[º°o]?)?\s*6\.?938(?:\/81)?)\b/gi,
+            /\b(Lei dos Crimes de Responsabilidade do Governador|Lei(?:[\s]*n[º°o]?)?\s*7\.?106(?:\/83)?)\b/gi,
+            /\b(Lei da A[çc][ãa]o Civil P[úu]blica|Lei(?:[\s]*n[º°o]?)?\s*7\.?347(?:\/85)?|Lei(?:[\s]*n[º°o]?)?\s*7\.?913(?:\/89)?|LACP)\b/gi,
+            /\b(Lei dos Crimes contra o SFN|Lei(?:[\s]*n[º°o]?)?\s*7\.?492(?:\/86)?)\b/gi,
+            /\b(Lei de Preconceito de Ra[çc]a|Lei de Racismo|Lei(?:[\s]*n[º°o]?)?\s*7\.?716(?:\/89)?)\b/gi,
+            /\b(Lei dos Portadores de Defici[êe]ncia|Lei(?:[\s]*n[º°o]?)?\s*7\.?853(?:\/89)?)\b/gi,
+            /\b(Lei da Pris[ãa]o Tempor[áa]ria|Lei(?:[\s]*n[º°o]?)?\s*7\.?960(?:\/89)?)\b/gi,
+            /\b(Lei do RE e do REsp|Lei(?:[\s]*n[º°o]?)?\s*8\.?038(?:\/90)?)\b/gi,
+            /\b(Lei dos Crimes Hediondos|Lei(?:[\s]*n[º°o]?)?\s*8\.?072(?:\/90)?)\b/gi,
+            /\b(Lei do SUS|Lei(?:[\s]*n[º°o]?)?\s*8\.?080(?:\/90)?)\b/gi,
+            /\b(Lei dos Crimes contra a Ordem Tribut[áa]ria|Lei(?:[\s]*n[º°o]?)?\s*8\.?137(?:\/90)?)\b/gi,
+            /\b(Lei dos Crimes Contra a Ordem Econ[ôo]mica|Lei(?:[\s]*n[º°o]?)?\s*8\.?176(?:\/91)?)\b/gi,
+            /\b(Lei Org[âa]nica da Seguridade Social|Lei(?:[\s]*n[º°o]?)?\s*8\.?212(?:\/91)?)\b/gi,
+            /\b(Lei de Loca[çc][ãa]o|Lei do Inquilinato|Lei(?:[\s]*n[º°o]?)?\s*8\.?245(?:\/91)?)\b/gi,
+            /\b(Lei Org[âa]nica Nacional do Minist[ée]rio P[úu]blico|Lei(?:[\s]*n[º°o]?)?\s*8\.?625(?:\/93)?|LONMP)\b/gi,
+            /\b(Lei de Licita[çc][õo]es|Lei(?:[\s]*n[º°o]?)?\s*8\.?666(?:\/93)?|Lei(?:[\s]*n[º°o]?)?\s*14\.?133(?:\/21)?)\b/gi,
+            /\b(Lei do Registro P[úu]blico de Empresas|Lei(?:[\s]*n[º°o]?)?\s*8\.?934(?:\/94)?)\b/gi,
+            /\b(Lei dos Companheiros|Lei(?:[\s]*n[º°o]?)?\s*8\.?971(?:\/94)?)\b/gi,
+            /\b(Lei dos Juizados Especiais|Lei(?:[\s]*n[º°o]?)?\s*9\.?099(?:\/95)?|JEC)\b/gi,
+            /\b(Lei da Gratuidade dos Atos de Cidadania|Lei(?:[\s]*n[º°o]?)?\s*9\.?265(?:\/96)?)\b/gi,
+            /\b(Lei da Intercepta[çc][ãa]o Telef[ôo]nica|Lei(?:[\s]*n[º°o]?)?\s*9\.?296(?:\/96)?)\b/gi,
+            /\b(Lei de Tortura|Lei dos Crimes de Tortura|Lei(?:[\s]*n[º°o]?)?\s*9\.?455(?:\/97)?)\b/gi,
+            /\b(Lei da AGU|Lei(?:[\s]*n[º°o]?)?\s*9\.?469(?:\/97)?)\b/gi,
+            /\b(Lei do Habeas Data|Lei(?:[\s]*n[º°o]?)?\s*9\.?507(?:\/97)?|LHD)\b/gi,
+            /\b(Lei dos Crimes Ambientais|Lei(?:[\s]*n[º°o]?)?\s*9\.?605(?:\/98)?)\b/gi,
+            /\b(Lei de Software|Lei da Propriedade Intelectual de Programas|Lei(?:[\s]*n[º°o]?)?\s*9\.?609(?:\/98)?)\b/gi,
+            /\b(Lei dos Direitos Autorais|Lei(?:[\s]*n[º°o]?)?\s*9\.?610(?:\/98)?|LDA)\b/gi,
+            /\b(Lei de Lavagem de Dinheiro|Lei(?:[\s]*n[º°o]?)?\s*9\.?613(?:\/98)?)\b/gi,
+            /\b(Lei dos Bens Im[óo]veis da Uni[ãa]o|Lei(?:[\s]*n[º°o]?)?\s*9\.?636(?:\/98)?)\b/gi,
+            /\b(Lei dos Planos de Sa[úu]de|Lei(?:[\s]*n[º°o]?)?\s*9\.?656(?:\/98)?)\b/gi,
+            /\b(Lei do Plebiscito|Lei(?:[\s]*n[º°o]?)?\s*9\.?709(?:\/98)?)\b/gi,
+            /\b(Lei do Processo Administrativo|Lei(?:[\s]*n[º°o]?)?\s*9\.?784(?:\/99)?|LPA)\b/gi,
+            /\b(Lei das OSCIPs|Lei das Organiza[çc][õo]es da Sociedade Civil|Lei(?:[\s]*n[º°o]?)?\s*9\.?790(?:\/99)?)\b/gi,
+            /\b(Lei do Cargo P[úu]blico|Lei(?:[\s]*n[º°o]?)?\s*9\.?801(?:\/99)?)\b/gi,
+            /\b(Lei de Prote[çc][ãa]o [aà] V[íi]timas|Lei(?:[\s]*n[º°o]?)?\s*9\.?807(?:\/99)?)\b/gi,
+            /\b(Lei da ADI|Lei da ADC|Lei(?:[\s]*n[º°o]?)?\s*9\.?868(?:\/99)?)\b/gi,
+            /\b(Lei da Prescri[çc][ãa]o Administrativa|Lei(?:[\s]*n[º°o]?)?\s*9\.?873(?:\/99)?)\b/gi,
+            /\b(Lei da ADPF|Lei(?:[\s]*n[º°o]?)?\s*9\.?882(?:\/99)?)\b/gi,
+            /\b(Lei do SNUC|Lei(?:[\s]*n[º°o]?)?\s*9\.?985(?:\/00)?)\b/gi,
+            /\b(Lei dos Crimes contra as Finan[çc]as P[úu]blicas|Lei(?:[\s]*n[º°o]?)?\s*10\.?028(?:\/00)?)\b/gi,
+            /\b(Lei das Prioridades|Lei(?:[\s]*n[º°o]?)?\s*10\.?048(?:\/00)?)\b/gi,
+            /\b(Lei de Acessibilidade|Lei(?:[\s]*n[º°o]?)?\s*10\.?098(?:\/00)?)\b/gi,
+            /\b(Lei dos Portadores de Transtornos Mentais|Lei(?:[\s]*n[º°o]?)?\s*10\.?216(?:\/01)?)\b/gi,
+            /\b(Lei do Empr[ée]stimo Consignado|Lei(?:[\s]*n[º°o]?)?\s*10\.?820(?:\/03)?)\b/gi,
+            /\b(Lei das PPPs|Lei(?:[\s]*n[º°o]?)?\s*11\.?079(?:\/04)?)\b/gi,
+            /\b(Lei de Fal[êe]ncias|Lei(?:[\s]*n[º°o]?)?\s*11\.?101(?:\/05)?)\b/gi,
+            /\b(Lei dos Cons[óo]rcios P[úu]blicos|Lei(?:[\s]*n[º°o]?)?\s*11\.?107(?:\/05)?)\b/gi,
+            /\b(Lei Maria da Penha|Lei(?:[\s]*n[º°o]?)?\s*11\.?340(?:\/06)?)\b/gi,
+            /\b(Lei de Drogas|Lei(?:[\s]*n[º°o]?)?\s*11\.?343(?:\/06)?)\b/gi,
+            /\b(Lei da S[úu]mula Vinculante|Lei(?:[\s]*n[º°o]?)?\s*11\.?417(?:\/06)?)\b/gi,
+            /\b(Lei do Processo Eletr[ôo]nico|Lei(?:[\s]*n[º°o]?)?\s*11\.?419(?:\/06)?)\b/gi,
+            /\b(Lei da Super Receita|Lei(?:[\s]*n[º°o]?)?\s*11\.?457(?:\/07)?)\b/gi,
+            /\b(Lei do Imposto de Renda|Lei(?:[\s]*n[º°o]?)?\s*11\.?482(?:\/07)?)\b/gi,
+            /\b(Lei das Custas Judiciais|Lei(?:[\s]*n[º°o]?)?\s*11\.?636(?:\/07)?)\b/gi,
+            /\b(Lei das Demonstra[çc][õo]es Financeiras|Lei(?:[\s]*n[º°o]?)?\s*11\.?638(?:\/07)?)\b/gi,
+            /\b(Lei Seca|Lei(?:[\s]*n[º°o]?)?\s*11\.?705(?:\/08)?)\b/gi,
+            /\b(Lei da Licen[çc]a Maternidade|Lei(?:[\s]*n[º°o]?)?\s*11\.?770(?:\/08)?)\b/gi,
+            /\b(Lei do Est[áa]gio|Lei(?:[\s]*n[º°o]?)?\s*11\.?788(?:\/08)?)\b/gi,
+            /\b(Lei do Mandado de Seguran[çc]a|Lei(?:[\s]*n[º°o]?)?\s*12\.?016(?:\/09)?|LMS)\b/gi,
+            /\b(Lei das Per[íi]cias Oficiais|Lei(?:[\s]*n[º°o]?)?\s*12\.?030(?:\/09)?)\b/gi,
+            /\b(Lei de Identifica[çc][ãa]o Criminal|Lei(?:[\s]*n[º°o]?)?\s*12\.?037(?:\/09)?)\b/gi,
+            /\b(Lei da Pol[íi]tica Nacional de Res[íi]duos S[óo]lidos|Lei(?:[\s]*n[º°o]?)?\s*12\.?305(?:\/10)?|PNRS)\b/gi,
+            /\b(Lei de Acesso [àa] Informa[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*12\.?527(?:\/11)?|LAI)\b/gi,
+            /\b(Lei de Defesa da Concorr[êe]ncia|Lei do CADE|Lei(?:[\s]*n[º°o]?)?\s*12\.?529(?:\/11)?)\b/gi,
+            /\b(Lei da Representa[çc][ãa]o Interventiva|Lei(?:[\s]*n[º°o]?)?\s*12\.?562(?:\/11)?)\b/gi,
+            /\b(Lei da Pol[íi]tica Nacional de Mobilidade Urbana|Lei(?:[\s]*n[º°o]?)?\s*12\.?587(?:\/12)?)\b/gi,
+            /\b(Lei de Arquivamento|Lei(?:[\s]*n[º°o]?)?\s*12\.?682(?:\/12)?)\b/gi,
+            /\b(Lei das Organiza[çc][õo]es Criminosas|Lei(?:[\s]*n[º°o]?)?\s*12\.?694(?:\/12)?|Lei(?:[\s]*n[º°o]?)?\s*12\.?850(?:\/13)?)\b/gi,
+            /\b(Lei da Investiga[çc][ãa]o Criminal|Lei(?:[\s]*n[º°o]?)?\s*12\.?830(?:\/13)?)\b/gi,
+            /\b(Lei Anticorrup[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*12\.?846(?:\/13)?)\b/gi,
+            /\b(Lei da Gest[ãa]o Coletiva|Lei do ECAD|Lei(?:[\s]*n[º°o]?)?\s*12\.?853(?:\/13)?)\b/gi,
+            /\b(Marco Civil da Internet|Lei(?:[\s]*n[º°o]?)?\s*12\.?965(?:\/14)?)\b/gi,
+            /\b(Lei do HIV|Lei da Discrimina[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*12\.?984(?:\/14)?)\b/gi,
+            /\b(Lei de Media[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*13\.?140(?:\/15)?)\b/gi,
+            /\b(Lei do Direito de Resposta|Lei(?:[\s]*n[º°o]?)?\s*13\.?188(?:\/15)?)\b/gi,
+            /\b(Lei Antiterrorismo|Lei(?:[\s]*n[º°o]?)?\s*13\.?260(?:\/16)?)\b/gi,
+            /\b(Lei do Mandado de Injun[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*13\.?300(?:\/16)?|LMI)\b/gi,
+            /\b(Lei do Tr[áa]fico de Pessoas|Lei(?:[\s]*n[º°o]?)?\s*13\.?344(?:\/16)?)\b/gi,
+            /\b(Lei Kiss|Lei de Preven[çc][ãa]o a Inc[êe]ndio|Lei(?:[\s]*n[º°o]?)?\s*13\.?425(?:\/17)?)\b/gi,
+            /\b(Lei de Migra[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*13\.?445(?:\/17)?)\b/gi,
+            /\b(Lei da Taxa de Inscri[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*13\.?656(?:\/18)?)\b/gi,
+            /\b(Lei Geral de Prote[çc][ãa]o de Dados|Lei(?:[\s]*n[º°o]?)?\s*13\.?709(?:\/18)?|LGPD)\b/gi,
+            /\b(Lei da Desburocratiza[çc][ãa]o|Lei(?:[\s]*n[º°o]?)?\s*13\.?726(?:\/18)?)\b/gi,
+            /\b(Lei de Abuso de Autoridade|Lei(?:[\s]*n[º°o]?)?\s*13\.?869(?:\/19)?)\b/gi,
+            /\b(Lei de Liberdade Econ[ôo]mica|Lei(?:[\s]*n[º°o]?)?\s*13\.?874(?:\/19)?)\b/gi,
+            /\b(Lei do RJET|Lei(?:[\s]*n[º°o]?)?\s*14\.?010(?:\/20)?)\b/gi,
+            /\b(Lei do SERP|Lei(?:[\s]*n[º°o]?)?\s*14\.?382(?:\/22)?)\b/gi,
+            /\b(Lei do Teletrabalho|Lei(?:[\s]*n[º°o]?)?\s*14\.?442(?:\/22)?)\b/gi,
+            /\b(Lei das Criptomoedas|Lei(?:[\s]*n[º°o]?)?\s*14\.?478(?:\/22)?)\b/gi,
+            /\b(Lei do Seguro Privado|Lei(?:[\s]*n[º°o]?)?\s*15\.?040(?:\/24)?)\b/gi,
+            /\b(Lei das Cotas Raciais|Lei(?:[\s]*n[º°o]?)?\s*15\.?142(?:\/25)?)\b/gi,
+            /\b(Lei Geral do Licenciamento Ambiental|Lei(?:[\s]*n[º°o]?)?\s*15\.?190(?:\/25)?)\b/gi,
+            /\b(C[óo]digo de [ÉE]tica da Magistratura|Resolu[çc][ãa]o CNJ\s*n?[º°]?\s*60(?:\/2008)?)\b/gi,
+            /\b(Pacto de S[ãa]o Jos[ée] da Costa Rica|Conven[çc][ãa]o Americana de Direitos Humanos|CADH)\b/gi,
+            /\b(Declara[çc][ãa]o Universal dos Direitos Humanos|DUDH)\b/gi,
+            /\b(Carta das Na[çc][õo]es Unidas|Carta da ONU)\b/gi,
+            /\b(Conven[çc][ãa]o Interamericana contra o Terrorismo)\b/gi,
+            /\b(Conven[çc][ãa]o dos Direitos das Pessoas com Defici[êe]ncia|Decreto(?:[\s]*n[º°o]?)?\s*6\.?949(?:\/09)?|CDPD)\b/gi,
+            /\b(Conven[çc][ãa]o Interamericana contra o Racismo|Decreto(?:[\s]*n[º°o]?)?\s*10\.?932(?:\/22)?)\b/gi
+        ],
+        cat4: [ // Remissões Internas
+            /\b(?:arts?\.?|artigos?|§§?|par[áa]grafos?|incisos?|al[íi]neas?|caput)\s+[^.;]*?(?:d[ea]st[ea]\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma))\b/gi,
+            /\b(?:d[ea]st[ea]|d[oa]\s+presente)\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma)\b/gi
+        ],
+        cat3: [ // Atos Normativos Gerais Extermos
+            /\b(?:Lei Complementar|Lei Ordin[áa]ria|Lei|Decreto-Lei|Decreto|Portaria Normativa|Portaria Conjunta|Portaria|Resolu[çc][ãa]o|Edital|Circular)(?:\s+n[º°o]?\s*\d+[./-]?\d*)*(?:\s+de\s+\d+\s+de\s+[a-z]+\s+de\s+\d{4})?\b/gi
+        ]
+    };
+
+    function processarTexto() {
+        const textoOriginal = document.getElementById("inputText").value;
+        // Limpando quebras de linha duplas para não quebrar visualmente o snippet
+        const texto = textoOriginal.replace(/\s+/g, ' '); 
+        
+        const allMatches = [];
+        const order = ['cat1', 'cat2', 'cat4', 'cat3'];
+
+        order.forEach(catId => {
+            dict[catId].forEach(regex => {
+                let match;
+                regex.lastIndex = 0; 
+                while ((match = regex.exec(texto)) !== null) {
+                    const start = match.index;
+                    const end = match.index + match[0].length;
+                    
+                    const isOverlap = allMatches.some(m => 
+                        (start >= m.start && start < m.end) || 
+                        (end > m.start && end <= m.end) ||
+                        (start <= m.start && end >= m.end)
+                    );
+
+                    if (!isOverlap) {
+                        // Cálculo do contexto (100 chars antes e depois)
+                        const preContextStart = Math.max(0, start - 100);
+                        const postContextEnd = Math.min(texto.length, end + 100);
+
+                        let preContext = texto.substring(preContextStart, start);
+                        let postContext = texto.substring(end, postContextEnd);
+
+                        // Adicionando reticências se o texto foi cortado
+                        if (preContextStart > 0) preContext = "..." + preContext;
+                        if (postContextEnd < texto.length) postContext = postContext + "...";
+
+                        // Montando o snippet final com a tag de destaque
+                        const snippetHtml = `${preContext}<span class="highlight-match">${match[0]}</span>${postContext}`;
+
+                        allMatches.push({
+                            categoria: catId,
+                            textoMatch: match[0],
+                            start: start,
+                            end: end,
+                            contexto: obterContextoHierarquico(textoOriginal.substring(0, start)),
+                            snippet: snippetHtml
+                        });
+                    }
+                }
+            });
+        });
+
+        allMatches.sort((a, b) => a.start - b.start);
+        renderizarMatches(allMatches);
+    }
+
+    function renderizarMatches(matches) {
+        const containers = {
+            cat1: document.getElementById("list-cat1"),
+            cat2: document.getElementById("list-cat2"),
+            cat3: document.getElementById("list-cat3"),
+            cat4: document.getElementById("list-cat4")
+        };
+        const counts = { cat1: 0, cat2: 0, cat3: 0, cat4: 0 };
+
+        for (let key in containers) containers[key].innerHTML = "";
+
+        matches.forEach(item => {
+            counts[item.categoria]++;
+            const div = document.createElement("div");
+            div.className = "reference-item";
+            div.innerHTML = `
+                <div class="ref-text">${item.textoMatch}</div>
+                <div class="ref-context"><strong>Hierarquia:</strong> ${item.contexto}</div>
+                <div class="ref-snippet">"${item.snippet}"</div>
+            `;
+            containers[item.categoria].appendChild(div);
+        });
+
+        for (let key in containers) {
+            document.getElementById(`count-${key}`).innerText = counts[key];
+            if (counts[key] === 0) {
+                containers[key].innerHTML = "Nenhuma referência encontrada.";
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
