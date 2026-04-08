@@ -197,8 +197,9 @@
 </div>
 
 <script>
-    function obterContextoHierarquico(textoAteErro) {
-        const regex = /(?:^|[\s"'“”‘’(]+)(Art\.\s*\d+[a-z]*|§\s*\d+(?:º|°|o)?|Parágrafo\s+único|[IVXLCDM]+\s*-|[a-z]\)|Pena(?:s)?\s*[-:])/gi;
+        function obterContextoHierarquico(textoAteErro) {
+        // 1. RegEx fortalecida: aceita travessões (–, —), pontuações coladas (;IV) e dois pontos.
+        const regex = /(?:^|[\s"'“”‘’(.,;]+)(Art\.\s*\d+[a-z]*|§\s*\d+(?:º|°|o)?|Parágrafo\s+único|[IVXLCDM]+\s*[-–—:]|[a-z]\)|Pena(?:s)?\s*[-–—:])/gi;
         
         let currentArt = "";
         let currentPar = "";
@@ -213,7 +214,8 @@
             let marker = match[1].trim();
             let markerIndex = match.index;
 
-            let startIndex = Math.max(0, markerIndex - 25);
+            // 2. Buffer aumentado de 25 para 40 caracteres para não fatiar palavras longas
+            let startIndex = Math.max(0, markerIndex - 40);
             let contextBefore = textoAteErro.substring(startIndex, markerIndex).toLowerCase().trim();
             let isCrossReference = false;
             
@@ -242,7 +244,7 @@
                 currentInc = currentAli = "";
             } else if (/^[A-Z]\)$/i.test(marker)) { 
                 currentAli = marker;
-            } else if (/^[IVXLCDM]+\s*-/i.test(marker)) { 
+            } else if (/^[IVXLCDM]+\s*[-–—:]/i.test(marker)) { // Atualizado para suportar os travessões
                 currentInc = marker;
                 currentAli = "";
             }
@@ -435,8 +437,11 @@
             /\b(Conven[çc][ãa]o Interamericana contra o Racismo|Decreto(?:[\s]*n[º°o]?)?\s*10\.?932(?:\/22)?)\b/gi
         ],
         cat4: [ // Remissões Internas
-            /\b(?:arts?\.?|artigos?|§§?|par[áa]grafos?|incisos?|al[íi]neas?|caput)\s+[^.;]*?(?:d[ea]st[ea]\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma))\b/gi,
-            /\b(?:d[ea]st[ea]|d[oa]\s+presente)\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma)\b/gi
+            // Captura remissões internas com dispositivos antes (ex: art. 5º desta Lei, caput nesta Resolução, §1º desta Portaria)
+            /\b(?:arts?\.?|artigos?|§§?|par[áa]grafos?|incisos?|al[íi]neas?|caput)\s+[^.;]*?(?:(?:[dn]?[ea]st[ea]|d[oa]\s+presente)\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma))\b/gi,
+            
+            // Captura a menção direta à própria norma (ex: desta Lei, nesta Resolução, esta Portaria, do presente Código)
+            /\b(?:(?:[dn]?[ea]st[ea]|d[oa]\s+presente)\s+(?:lei|c[óo]digo|decreto|portaria|resolu[çc][ãa]o|edital|constitui[çc][ãa]o|norma))\b/gi
         ],
         cat3: [ // Atos Normativos Gerais Extermos
             /\b(?:Lei Complementar|Lei Ordin[áa]ria|Lei|Decreto-Lei|Decreto|Portaria Normativa|Portaria Conjunta|Portaria|Resolu[çc][ãa]o|Edital|Circular)(?:\s+n[º°o]?\s*\d+[./-]?\d*)*(?:\s+de\s+\d+\s+de\s+[a-z]+\s+de\s+\d{4})?\b/gi
